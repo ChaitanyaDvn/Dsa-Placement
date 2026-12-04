@@ -7,17 +7,16 @@ public:
 
         int low = 1;
         int high = *max_element(piles.begin(), piles.end());
-
         int ans = high;
 
         for (; low <= high; ) {
 
             int mid = low + (high - low) / 2;
 
-            int totalHours = 0;
+            long long totalHours = 0;
 
             for (int i = 0; i < piles.size(); i++) {
-                totalHours += (piles[i] + mid - 1) / mid;
+                totalHours += (piles[i] + mid - 1LL) / mid;
             }
 
             if (totalHours <= h) {
