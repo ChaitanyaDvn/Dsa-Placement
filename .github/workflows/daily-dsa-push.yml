@@ -1,0 +1,90 @@
+name: Daily DSA Auto Push (7:30 PM IST)
+
+on:
+  schedule:
+    # 7:30 PM IST (UTC+5:30) = 14:00 UTC every day
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  push-daily-dsa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure Git author
+        run: |
+          git config user.name "Chaitanya Dhawan"
+          git config user.email "cmrdhawan@gmail.com"
+
+      - name: Move up to 2 queued solutions from queue to main
+        run: |
+          set -euo pipefail
+
+          # Check how many commits already landed on main today (IST)
+          TODAY_IST=$(TZ=Asia/Kolkata date +%Y-%m-%d)
+          ALREADY_TODAY=$(TZ=Asia/Kolkata git log --since="$TODAY_IST 00:00:00 +0530" --grep="solution in C++" --oneline | wc -l | tr -d ' ')
+          SLOTS=$((2 - ALREADY_TODAY))
+
+          if [ "$SLOTS" -le 0 ]; then
+            echo "Daily limit (2/2) already reached for $TODAY_IST. Skipping."
+            exit 0
+          fi
+
+          # Fetch queue branch
+          if ! git ls-remote --exit-code --heads origin queue >/dev/null 2>&1; then
+            echo "No queue branch found. All done!"
+            exit 0
+          fi
+
+          git fetch origin queue:queue
+          mkdir -p /tmp/dsa_queue
+          git worktree add /tmp/dsa_queue queue
+
+          mapfile -t FILES < <(find /tmp/dsa_queue -maxdepth 1 -name '*.cpp' -printf '%f\n' | sort -V)
+
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "Queue is empty! Nothing left to push."
+            git worktree remove /tmp/dsa_queue --force
+            exit 0
+          fi
+
+          PUSHED=0
+          for FILE in "${FILES[@]}"; do
+            if [ "$PUSHED" -ge "$SLOTS" ]; then
+              break
+            fi
+
+            cp "/tmp/dsa_queue/$FILE" "./$FILE"
+            git add -- "$FILE"
+
+            BASE="${FILE%.cpp}"
+            if [[ "$BASE" =~ ^[0-9]+\. ]]; then
+              CLEAN="${BASE/./}"
+              MSG="Add LeetCode $CLEAN solution in C++"
+            else
+              MSG="Add $BASE solution in C++"
+            fi
+
+            git commit -m "$MSG"
+
+            # Remove from queue branch
+            git -C /tmp/dsa_queue rm -f -- "$FILE"
+            git -C /tmp/dsa_queue commit -m "Dequeue $FILE"
+
+            echo "Queued -> main: $FILE"
+            PUSHED=$((PUSHED + 1))
+          done
+
+          git push origin main
+          git push origin queue
+
+          git worktree remove /tmp/dsa_queue --force
+          echo "Successfully pushed $PUSHED solution(s) to main."
