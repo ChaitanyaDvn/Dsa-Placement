@@ -1,9 +1,9 @@
-name: Daily DSA Auto Push (5:00 PM IST)
+name: Daily DSA Auto Push (3:00 PM IST)
 
 on:
   schedule:
-    # 5:00 PM IST (UTC+5:30) = 11:30 UTC every day (leaves buffer before IST midnight)
-    - cron: '30 11 * * *'
+    # 3:00 PM IST (UTC+5:30) = 09:30 UTC every day (leaves ~9h buffer before IST midnight)
+    - cron: '30 9 * * *'
   workflow_dispatch:
 
 permissions:
