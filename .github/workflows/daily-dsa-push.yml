@@ -57,9 +57,18 @@ jobs:
           fi
 
           PUSHED=0
+          QUEUE_CHANGED=0
           for FILE in "${FILES[@]}"; do
             if [ "$PUSHED" -ge "$SLOTS" ]; then
               break
+            fi
+
+            # If already present on main, dequeue it cleanly without failing git commit
+            if [ -f "./$FILE" ]; then
+              git -C /tmp/dsa_queue rm -f -- "$FILE"
+              git -C /tmp/dsa_queue commit -m "Dequeue already-pushed $FILE"
+              QUEUE_CHANGED=1
+              continue
             fi
 
             cp "/tmp/dsa_queue/$FILE" "./$FILE"
@@ -78,13 +87,15 @@ jobs:
             # Remove from queue branch
             git -C /tmp/dsa_queue rm -f -- "$FILE"
             git -C /tmp/dsa_queue commit -m "Dequeue $FILE"
+            QUEUE_CHANGED=1
 
             echo "Queued -> main: $FILE"
             PUSHED=$((PUSHED + 1))
           done
 
-          git push origin main
-          git push origin queue
+          if [ "$PUSHED" -gt 0 ] || [ "$QUEUE_CHANGED" -gt 0 ]; then
+            git push origin main queue
+          fi
 
           git worktree remove /tmp/dsa_queue --force
           echo "Successfully pushed $PUSHED solution(s) to main."
