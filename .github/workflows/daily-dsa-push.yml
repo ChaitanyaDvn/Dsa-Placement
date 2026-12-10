@@ -2,8 +2,8 @@ name: Daily DSA Auto Push (3:00 PM IST)
 
 on:
   schedule:
-    # 3:00 PM IST (UTC+5:30) = 09:30 UTC every day (leaves ~9h buffer before IST midnight)
-    - cron: '30 9 * * *'
+    # Off-peak minute (09:17 UTC = 2:47 PM IST) to avoid GitHub's :00/:30 cron queue spikes
+    - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions:
